@@ -16,7 +16,6 @@ public class SQLconnector {
 
     static {
         try {
-            // 1. Localizar mis conjuntos de Wallet
             ClassLoader classLoader = SQLconnector.class.getClassLoader();
             URL walletUrl = classLoader.getResource("wallet/");
 
@@ -27,12 +26,10 @@ public class SQLconnector {
             String walletPath = new File(walletUrl.toURI()).getAbsolutePath();
             walletPath = walletPath.replace("\\", "/");
 
-            // 2. Intentar leer credenciales y nombre de BD desde el entorno
             String dbUser = System.getenv("DB_USER");
             String dbPass = System.getenv("DB_PASS");
             String dbName = System.getenv("DB_NAME");
 
-            // Si falta alguno en el entorno, buscamos en el archivo .properties
             if (dbUser == null || dbPass == null || dbName == null) {
                 System.out.println("Advertencia: Faltan variables de entorno de la BD. Buscando en credentials.properties...");
                 Properties creds = new Properties();
@@ -42,27 +39,24 @@ public class SQLconnector {
                     }
                     creds.load(is);
 
-                    // Si ya se habían leído del entorno, conservamos ese valor; si no, del archivo
                     if (dbUser == null) dbUser = creds.getProperty("db.user");
                     if (dbPass == null) dbPass = creds.getProperty("db.pass");
                     if (dbName == null) dbName = creds.getProperty("db.name");
                 }
             }
 
-            // Validar que finalmente tengamos el nombre de la BD
             if (dbName == null) {
                 throw new RuntimeException("El nombre de la base de datos (db.name / DB_NAME) no está configurado.");
             }
 
-            // Configuración de Hikari (incluye conf de conexion y pool)
             HikariConfig config = new HikariConfig();
             config.setDriverClassName("oracle.jdbc.OracleDriver");
 
-            // Concatenamos la variable dbName dinámicamente aquí:
+            config.setJdbcUrl("jdbc:oracle:thin:@" + dbName);
+            config.addDataSourceProperty("oracle.net.tns_admin", walletPath);
+            config.addDataSourceProperty("oracle.net.wallet_location",
+                    "(SOURCE=(METHOD=FILE)(METHOD_DATA=(DIRECTORY=" + walletPath + ")))");
 
-            config.setJdbcUrl("jdbc:oracle:thin:@" + dbName + "?TNS_ADMIN=" + walletPath);
-
-            // Asignar los valores dinámicos y seguros
             config.setUsername(dbUser);
             config.setPassword(dbPass);
 
@@ -75,7 +69,7 @@ public class SQLconnector {
             config.addDataSourceProperty("prepStmtCacheSqlLimit", "2048");
 
             dataSource = new HikariDataSource(config);
-            System.out.println("¡Pool de conexiones a la base de datos inicializado con éxito!");
+            System.out.println("Pool de conexiones inicializado");
 
         } catch (Exception e) {
             System.err.println("Error crítico al inicializar la base de datos");
@@ -86,12 +80,6 @@ public class SQLconnector {
 
     public static Connection getConnection() throws SQLException {
         return dataSource.getConnection();
-    }
-
-    public static void closeConnection() {
-        if(dataSource != null && !dataSource.isClosed()) {
-            dataSource.close();
-        }
     }
 }
 

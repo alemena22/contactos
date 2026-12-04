@@ -13,7 +13,6 @@
 <div class="detalle-panel">
     <c:choose>
         <c:when test="${not empty contactoDetalle}">
-            <!-- Botones superiores Editar / Eliminar -->
             <div class="d-flex justify-content-end gap-3 mb-4 px-4 pt-4">
                 <button type="button" id="btnEditarContacto" data-id="${contactoDetalle.idContacto}" class="btn btn-link text-decoration-none text-dark p-0 small fw-medium">
                     <i class="bi bi-pencil me-1 text-success"></i> Editar

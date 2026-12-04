@@ -11,8 +11,6 @@
 <%@ page import="mx.edu.utez.contactos.model.structures.PilaEliminar" %>
 <%@ page import="mx.edu.utez.contactos.model.structures.nodos.NodoPila" %>
 <%@ page import="mx.edu.utez.contactos.model.Contacto" %>
-<%@ page import="mx.edu.utez.contactos.model.structures.nodos.NodoPila" %>
-<%@ page import="mx.edu.utez.contactos.model.structures.PilaEliminar" %>
 
 <div class="detalle-panel p-4">
     <div class="mb-4">
@@ -40,7 +38,6 @@
         </div>
     </div>
 
-    <!-- Lista de eliminados -->
     <div class="d-flex flex-column gap-2">
         <%
             NodoPila actual = pila.getCima();

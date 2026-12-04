@@ -165,7 +165,6 @@ public class ContactoDao {
                     c.setIdGrupo(rs.getInt("id_grupo"));
                     c.setFechaAlta(rs.getTimestamp("fecha_alta"));
 
-                    // Cargamos los teléfonos alternos asociados usando el DAO existente
                     c.getTelefonosAlternos().setInicio(telefonoAlternoDao.getByContacto(idContacto).getInicio());
                 }
             }

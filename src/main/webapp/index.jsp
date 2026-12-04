@@ -3,6 +3,7 @@
 <%@ page import="mx.edu.utez.contactos.model.Dao.ContactoDao" %>
 <%@ page import="mx.edu.utez.contactos.model.Contacto" %>
 <%@ page import="mx.edu.utez.contactos.model.structures.ListaDoble" %>
+<%@ page import="mx.edu.utez.contactos.model.structures.BusquedaBinaria" %>
 <%@ page import="mx.edu.utez.contactos.model.structures.nodos.NodoDoble" %>
 <%@ page import="java.util.ArrayList" %>
 <%@ page import="java.util.List" %>
@@ -18,6 +19,14 @@
     while (actual != null) {
         contactos.add(actual.dato);
         actual = actual.siguiente;
+    }
+
+    request.setAttribute("totalContactos", contactos.size());
+
+    String q = request.getParameter("q");
+    if (q != null && !q.trim().isEmpty()) {
+        contactos = List.of(BusquedaBinaria.buscarPorPrefijo(
+                BusquedaBinaria.aArregloOrdenado(listaDoble), q));
     }
 
     request.setAttribute("grupos", grupoDao.getAll());
@@ -37,22 +46,23 @@
 </head>
 <body>
 
-<c:if test="${not empty param.exito}">
+<c:if test="${not empty param.exito and empty param.eliminadoId}">
     <div id="alertaFlotante" data-tipo="exito" data-mensaje="<c:out value='${param.exito}' escapeXml='true' />"></div>
 </c:if>
 
 <c:if test="${not empty param.eliminadoId}">
-    <div id="toastEliminado" class="toast-flotante toast-exito" style="position: fixed; bottom: 24px; right: 24px; top: auto; background-color: #202124; color: #fff; z-index: 9999; display: flex; align-items: center; gap: 12px; padding: 12px 20px; border-radius: 12px; box-shadow: 0 6px 20px rgba(0,0,0,0.2);">
+    <div id="toastEliminado" class="toast-flotante toast-deshacer">
         <span><c:out value='${param.exito}' escapeXml='true' /></span>
         <form action="restaurar-contacto" method="POST" class="d-inline m-0">
-            <input type="hidden" name="id" value="${param.eliminadoId}">
-            <button type="submit" class="btn btn-link text-warning text-decoration-none p-0 fw-bold ms-2" style="background: none; border: none;">Deshacer</button>
+            <input type="hidden" name="id" value="<c:out value='${param.eliminadoId}' escapeXml='true' />">
+            <button type="submit" class="btn-deshacer">Deshacer</button>
         </form>
     </div>
     <script>
         document.addEventListener("DOMContentLoaded", () => {
             const toast = document.getElementById("toastEliminado");
             if (toast) {
+                window.history.replaceState({}, document.title, window.location.pathname);
                 requestAnimationFrame(() => toast.classList.add("visible"));
                 setTimeout(() => {
                     toast.classList.remove("visible");
@@ -82,7 +92,7 @@
                         <i class="bi bi-people fw-bold fs-5 me-3"></i>
                         <span class="fs-5">Todos</span>
                     </div>
-                    <span class="count" id="countTodos">${fn:length(contactos)}</span>
+                    <span class="count" id="countTodos">${totalContactos}</span>
                 </a>
             </li>
             <li class="nav-item" id="navEliminados">
@@ -115,10 +125,20 @@
             <h2 class="fw-normal mb-0" id="tituloLista">Todos los contactos</h2>
             <p class="text-muted small mb-3" id="subtituloLista">${fn:length(contactos)} contactos</p>
 
-            <div class="search-bar mb-3">
-                <i class="bi bi-search ms-3 text-muted"></i>
-                <input type="text" id="buscar" maxlength="100" placeholder="Busca por nombre, teléfono o correo">
-            </div>
+            <form action="index.jsp" method="get" class="search-bar mb-2">
+                <input type="text" name="q" id="buscar" maxlength="100" value="${fn:escapeXml(param.q)}" placeholder="Busca por apellido">
+                <c:if test="${not empty param.q}">
+                    <a href="index.jsp" class="search-clear" title="Limpiar búsqueda"><i class="bi bi-x-lg"></i></a>
+                </c:if>
+                <button type="submit" class="btn border-0 py-0" title="Buscar"><i class="bi bi-search text-muted"></i></button>
+            </form>
+
+            <c:if test="${not empty fn:trim(param.q)}">
+                <div class="search-results-info">
+                    <span>Resultados para "<c:out value="${fn:trim(param.q)}" escapeXml="true" />"</span>
+                    <a href="index.jsp">Ver todos</a>
+                </div>
+            </c:if>
 
             <div class="d-flex gap-2 mb-4">
                 <button type="button" id="btnFiltroAZ" class="btn-filter filled">A-Z</button>
@@ -201,10 +221,14 @@
 
         document.getElementById("navTodos").addEventListener("click", async (e) => {
             e.preventDefault();
+            if (new URLSearchParams(window.location.search).has("q")) {
+                window.location.href = "index.jsp";
+                return;
+            }
             filtroGrupoActual = null;
             actualizarClaseActivaSidebar("todos");
             document.getElementById("tituloLista").textContent = "Todos los contactos";
-            document.querySelectorAll(".contact-item").forEach(ci => ci.classList.remove("bg-light"));
+            document.querySelectorAll(".contact-item").forEach(ci => ci.classList.remove("selected"));
             cambiarPanelDerecho(null, true);
             await renderizarContactos();
         });
@@ -213,7 +237,7 @@
             e.preventDefault();
             actualizarClaseActivaSidebar(document.getElementById("navEliminados"));
             document.getElementById("tituloLista").textContent = "Eliminados";
-            document.querySelectorAll(".contact-item").forEach(ci => ci.classList.remove("bg-light"));
+            document.querySelectorAll(".contact-item").forEach(ci => ci.classList.remove("selected"));
             cambiarPanelDerecho("eliminados");
         });
 
@@ -235,7 +259,7 @@
                 actualizarClaseActivaSidebar(this);
 
                 document.getElementById("tituloLista").textContent = nombreGrupo;
-                document.querySelectorAll(".contact-item").forEach(ci => ci.classList.remove("bg-light"));
+                document.querySelectorAll(".contact-item").forEach(ci => ci.classList.remove("selected"));
                 cambiarPanelDerecho(null, true);
 
                 await renderizarContactos();
@@ -263,7 +287,14 @@
 
         let contactosOrdenados = [...contactosFiltrados];
 
-        if (modoOrden === "AZ") {
+        if (contactosOrdenados.length === 0) {
+            const vacio = document.createElement("p");
+            vacio.className = "lista-vacia";
+            vacio.textContent = new URLSearchParams(window.location.search).has("q")
+                ? "No se encontraron contactos con ese apellido"
+                : "No hay contactos";
+            contenedor.appendChild(vacio);
+        } else if (modoOrden === "AZ") {
             contactosOrdenados.sort((a, b) => {
                 let apA = (a.apellidoPaterno || "").toLowerCase();
                 let apB = (b.apellidoPaterno || "").toLowerCase();
@@ -313,7 +344,7 @@
             });
 
         } else {
-            contactosOrdenados.sort((a, b) => new Date(b.fechaAlta) - new Date(a.fechaAlta));
+            contactosOrdenados.sort((a, b) => (b.fechaAlta || "").localeCompare(a.fechaAlta || ""));
             contactosOrdenados.forEach(c => {
                 contenedor.appendChild(crearElementoContacto(c));
             });
@@ -321,8 +352,8 @@
 
         document.querySelectorAll(".contact-item").forEach(item => {
             item.addEventListener("click", function() {
-                document.querySelectorAll(".contact-item").forEach(ci => ci.classList.remove("bg-light"));
-                this.classList.add("bg-light");
+                document.querySelectorAll(".contact-item").forEach(ci => ci.classList.remove("selected"));
+                this.classList.add("selected");
                 const idContacto = this.getAttribute("data-id");
                 cambiarPanelDerecho("detalle-contacto?id=" + idContacto);
             });
@@ -343,14 +374,15 @@
         if (!iniciales) iniciales = "C";
 
         div.innerHTML = `
-            <div class="avatar" style="background-color: #0d684c; font-size: 13px;">
-                \${iniciales}
-            </div>
+            <div class="avatar" style="background-color: #0d684c; font-size: 13px;"></div>
             <div class="contact-info">
-                <p class="name">\${c.nombre} \${c.apellidoPaterno} \${c.apellidoMaterno || ''}</p>
-                <p class="phone">\${c.telefono}</p>
+                <p class="name"></p>
+                <p class="phone"></p>
             </div>
         `;
+        div.querySelector(".avatar").textContent = iniciales;
+        div.querySelector(".name").textContent = c.nombre + " " + c.apellidoPaterno + " " + (c.apellidoMaterno || "");
+        div.querySelector(".phone").textContent = c.telefono;
         return div;
     }
 
@@ -358,7 +390,7 @@
         const panelContenido = document.getElementById("panelContenido");
         panelContenido.classList.add("fade-out");
         panelContenido.classList.remove("fade-in");
-        await new Promise(resolve => setTimeout(resolve, 200));
+        await new Promise(resolve => setTimeout(resolve, 100));
 
         if (esEstadoVacio) {
             panelContenido.className = "empty-state-panel fade-out";
@@ -397,9 +429,10 @@
                         btnCancelarGrupo.addEventListener("click", () => cambiarPanelDerecho(null, true));
                     }
 
-                    const btnCancelarForm = document.getElementById("btnCancelar");
-                    if (btnCancelarForm) {
-                        btnCancelarForm.addEventListener("click", () => {
+                    ["btnCancelar", "btnCancelarEdit"].forEach(id => {
+                        const btn = document.getElementById(id);
+                        if (!btn) return;
+                        btn.addEventListener("click", () => {
                             const inputId = document.querySelector("input[name='idContacto']");
                             if (inputId) {
                                 cambiarPanelDerecho("detalle-contacto?id=" + inputId.value);
@@ -407,7 +440,7 @@
                                 cambiarPanelDerecho(null, true);
                             }
                         });
-                    }
+                    });
 
                     const btnEditar = document.getElementById("btnEditarContacto");
                     if (btnEditar) {
@@ -417,17 +450,6 @@
                         });
                     }
 
-                    const btnCancelarEdit = document.getElementById("btnCancelarEdit");
-                    if (btnCancelarEdit) {
-                        btnCancelarEdit.addEventListener("click", function() {
-                            const inputId = document.querySelector("input[name='idContacto']");
-                            if (inputId) {
-                                cambiarPanelDerecho("detalle-contacto?id=" + inputId.value);
-                            } else {
-                                cambiarPanelDerecho(null, true);
-                            }
-                        });
-                    }
                 }
             } catch (error) {
                 console.error("Error al cargar la vista:", error);
