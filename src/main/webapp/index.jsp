@@ -25,8 +25,7 @@
 
     String q = request.getParameter("q");
     if (q != null && !q.trim().isEmpty()) {
-        contactos = List.of(BusquedaBinaria.buscarPorPrefijo(
-                BusquedaBinaria.aArregloOrdenado(listaDoble), q));
+        contactos = List.of(BusquedaBinaria.buscar(listaDoble, q));
     }
 
     request.setAttribute("grupos", grupoDao.getAll());
